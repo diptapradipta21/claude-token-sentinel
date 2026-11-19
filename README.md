@@ -22,9 +22,10 @@
 ├─────────────────────────────────────────────────────────────────────────────┤
 │  • Total Prompt Tokens     :       68,420 tokens                            │
 │  • Total Completion Tokens :        8,150 tokens                            │
+│  • Cache Reads / Writes    :       18,000 /      2,400 tokens               │
 │  • Combined Context Window :       76,570 / 200,000 max                     │
 │  • Conversational Turns    :           14 turns                             │
-│  • Estimated Session Cost  :      $0.3275 USD                               │
+│  • Estimated Session Cost  :      $0.1907 USD  (cache saved $0.1368)        │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ CONTEXT WINDOW LOAD:                                                        │
 │  [████████████░░░░░░░░░░░░░░░░░░░░]  38.3%  |  Status: OPTIMAL (LOW WASTE)  │
@@ -44,7 +45,7 @@ Long multi-turn coding sessions quietly accumulate tens of thousands of tokens f
    - 🟢 **Optimal (<80k tokens):** Safe to keep running large prompts.
    - 🟡 **Warning (80k–140k tokens):** Context accumulating, consider selective file reads.
    - 🔴 **Red Alert (>140k tokens):** Imminent rate-limit risk — recommends running `/compact` or pruning.
-3. **Real-Time Cost Counter:** Computes exact session expenditure in USD based on official Anthropic Sonnet 3.5/5.5 API pricing.
+3. **Cache-Aware Cost Counter:** Computes exact session expenditure in USD, billing `cache_read_input_tokens` at 10% of the prompt rate and `cache_creation_input_tokens` at 125%, so the number matches the invoice instead of assuming every prompt token bills at full input rate.
 4. **Auto-Discovery:** Scans standard Claude Code project and history paths automatically.
 5. **CI / Shell Integration:** `--once` flag exits with status code `2` on critical bloat, `1` on warning, `0` on optimal.
 6. **JSON Pipe Support:** `--json` outputs machine-parseable usage stats for monitoring dashboards and status bars.
@@ -100,6 +101,12 @@ python3 sentinel.py --watch /path/to/claude/session.jsonl --interval 2.0
 # Customize alert thresholds (e.g., 60k warning, 100k danger)
 python3 sentinel.py --warn-threshold 60000 --danger-threshold 100000
 ```
+
+### JSON fields emitted by `--json`
+- `prompt_tokens` / `completion_tokens`: uncached input and generated output.
+- `cache_read_tokens` / `cache_creation_tokens`: prompt-cache hits and cache writes found in the transcript usage blocks.
+- `total_tokens` and `context_load_pct`: everything that occupied the context window, cached tokens included.
+- `estimated_cost_usd`: invoice-matching cost. `estimated_cost_without_cache_usd` and `cache_savings_usd` show what caching bought you.
 
 ---
 

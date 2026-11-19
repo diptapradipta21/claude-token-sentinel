@@ -8,7 +8,10 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sentinel import (
+    calculate_cost,
+    context_tokens,
     parse_transcript_tokens,
+    parse_transcript_usage,
     get_status_info,
     render_meter,
     get_metrics_payload,
@@ -107,6 +110,28 @@ class TestClaudeTokenSentinel(unittest.TestCase):
         self.assertEqual(payload_haiku["model"], "haiku")
         self.assertAlmostEqual(payload_haiku["estimated_cost_usd"], 4.80)
 
+
+    def test_cache_tokens_parsed(self):
+        log_file = self.tmppath / "cached.jsonl"
+        log_file.write_text(json.dumps({"usage": {
+            "input_tokens": 100, "output_tokens": 50,
+            "cache_read_input_tokens": 9000, "cache_creation_input_tokens": 1000}}), encoding="utf-8")
+        totals = parse_transcript_usage(str(log_file))
+        self.assertEqual(totals["cache_read_tokens"], 9000)
+        self.assertEqual(totals["cache_creation_tokens"], 1000)
+        self.assertEqual(context_tokens(totals), 10150)
+
+    def test_cache_pricing_multipliers(self):
+        # 1M cache hits on Sonnet = 10% of 3.00
+        self.assertAlmostEqual(calculate_cost(0, 0, model="sonnet", cache_read_tokens=1_000_000), 0.30)
+        # 1M cache writes on Sonnet = 125% of 3.00
+        self.assertAlmostEqual(calculate_cost(0, 0, model="sonnet", cache_creation_tokens=1_000_000), 3.75)
+
+    def test_payload_reports_cache_savings(self):
+        payload = get_metrics_payload(10000, 1000, 2, "cache-test", cache_read_tokens=90000)
+        self.assertEqual(payload["cache_read_tokens"], 90000)
+        self.assertAlmostEqual(payload["cache_savings_usd"], 0.243, places=4)
+        self.assertGreater(payload["estimated_cost_without_cache_usd"], payload["estimated_cost_usd"])
 
 if __name__ == "__main__":
     unittest.main()
