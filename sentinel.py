@@ -38,6 +38,8 @@ COMPLETION_COST_PER_M = MODEL_PRICING[DEFAULT_MODEL][1]
 CACHE_READ_MULTIPLIER = 0.1    # cache hits bill at 10% of the prompt rate
 CACHE_WRITE_MULTIPLIER = 1.25  # 5-minute cache writes bill at 125% of the prompt rate
 
+__version__ = "1.2.0"
+
 
 def calculate_cost(input_tokens: int, output_tokens: int, model: str = DEFAULT_MODEL,
                    cache_read_tokens: int = 0, cache_creation_tokens: int = 0) -> float:
@@ -338,8 +340,18 @@ def main():
     parser.add_argument("--warn-threshold", type=int, default=DEFAULT_WARN_THRESHOLD, help=f"Custom token warning threshold (default: {DEFAULT_WARN_THRESHOLD})")
     parser.add_argument("--danger-threshold", type=int, default=DEFAULT_DANGER_THRESHOLD, help=f"Custom token danger threshold (default: {DEFAULT_DANGER_THRESHOLD})")
     parser.add_argument("--model", "-m", choices=list(MODEL_PRICING.keys()), default=DEFAULT_MODEL, help="Claude model tier for cost calculation (default: sonnet)")
+    parser.add_argument("--version", action="version", version=f"claude-token-sentinel {__version__}")
 
     args = parser.parse_args()
+
+    # Guard the loop maths: a non-positive interval yields a zero/negative sleep and thresholds
+    # that cross each other make --once exit codes meaningless.
+    if args.interval <= 0:
+        parser.error("--interval must be greater than 0 seconds")
+    if args.tokens is not None and args.tokens < 0:
+        parser.error("--tokens must be zero or greater")
+    if args.warn_threshold < 0 or args.danger_threshold <= args.warn_threshold:
+        parser.error("--danger-threshold must be greater than --warn-threshold (both zero or greater)")
 
     # Diagnostic token calculator
     if args.tokens is not None:

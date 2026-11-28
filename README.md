@@ -100,7 +100,12 @@ python3 sentinel.py --watch /path/to/claude/session.jsonl --interval 2.0
 
 # Customize alert thresholds (e.g., 60k warning, 100k danger)
 python3 sentinel.py --warn-threshold 60000 --danger-threshold 100000
+
+# Print the installed version
+python3 sentinel.py --version
 ```
+
+Invalid arguments fail fast with argparse exit code `2` instead of crashing mid-loop: `--interval` must be above zero, `--tokens` cannot be negative, and `--danger-threshold` must exceed `--warn-threshold`.
 
 ### JSON fields emitted by `--json`
 - `prompt_tokens` / `completion_tokens`: uncached input and generated output.

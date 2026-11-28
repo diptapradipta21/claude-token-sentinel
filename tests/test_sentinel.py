@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -132,6 +133,20 @@ class TestClaudeTokenSentinel(unittest.TestCase):
         self.assertEqual(payload["cache_read_tokens"], 90000)
         self.assertAlmostEqual(payload["cache_savings_usd"], 0.243, places=4)
         self.assertGreater(payload["estimated_cost_without_cache_usd"], payload["estimated_cost_usd"])
+
+    def test_version_flag_prints_version(self):
+        script = Path(__file__).resolve().parent.parent / "sentinel.py"
+        out = subprocess.run([sys.executable, str(script), "--version"], capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("claude-token-sentinel", out.stdout)
+
+    def test_bad_arguments_exit_2(self):
+        script = Path(__file__).resolve().parent.parent / "sentinel.py"
+        cases = [["--interval", "0"], ["--interval", "-1"], ["--tokens", "-5"],
+                 ["--warn-threshold", "200", "--danger-threshold", "100"]]
+        for argv in cases:
+            out = subprocess.run([sys.executable, str(script), *argv], capture_output=True, text=True)
+            self.assertEqual(out.returncode, 2, f"{argv} -> {out.stderr}")
 
 if __name__ == "__main__":
     unittest.main()
